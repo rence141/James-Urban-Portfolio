@@ -76,7 +76,9 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
       gsap.set(panels, PANEL_IDLE);
 
       const vh = Math.max(1, viewport.clientHeight || window.innerHeight);
-      const transitionDistance = Math.round(vh * 1.35);
+      const isMobile = window.innerWidth < 768;
+      // Shorter transition & carousel travel on mobile so one thumb swipe glides cleanly through each wipe.
+      const transitionDistance = Math.round(vh * (isMobile ? 0.55 : 1.35));
       const targets = [];
       cycles = [];
 
@@ -93,13 +95,14 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
           gsap.set(hTrack, { x: 0 });
           hViewport.scrollLeft = 0;
           const horizontalScroll = Math.max(0, Math.ceil(hTrack.scrollWidth - hViewport.clientWidth));
+          const horizontalDuration = isMobile ? Math.round(horizontalScroll * 0.6) : horizontalScroll;
           if (horizontalScroll > 0) {
             master.fromTo(
               hTrack,
               { x: 0 },
               {
                 x: -horizontalScroll,
-                duration: horizontalScroll,
+                duration: horizontalDuration,
                 ease: 'none',
                 immediateRender: false,
                 onUpdate() {
@@ -108,7 +111,7 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
               },
               cursor,
             );
-            cursor += horizontalScroll;
+            cursor += horizontalDuration;
           }
         }
 
@@ -144,7 +147,7 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
         end: () => `+=${totalDistance}`,
         pin: true,
         pinSpacing: true,
-        scrub: 0.75,
+        scrub: isMobile ? 0.35 : 0.75,
         animation: master,
         invalidateOnRefresh: true,
       });
