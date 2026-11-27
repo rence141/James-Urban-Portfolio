@@ -34,9 +34,12 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
     let master = null;
     let trigger = null;
     let cycles = [];
+    let ranges = [];
     let currentIndex = -1;
     let rebuildTimer = 0;
     let disposed = false;
+    let mobileTween = null;
+    let mobileLockUntil = 0;
 
     const setCurrent = (index) => {
       if (index === currentIndex) return;
@@ -81,12 +84,14 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
       const transitionDistance = Math.round(vh * (isMobile ? 0.9 : 1.35));
       const targets = [];
       cycles = [];
+      ranges = [];
 
       master = gsap.timeline({ paused: true, onUpdate: syncState });
 
       let cursor = 0;
       frames.forEach((frame, index) => {
-        targets.push([sections[index].id, cursor]);
+        const sectionStart = cursor;
+        targets.push([sections[index].id, sectionStart]);
 
         // Horizontal carousel sections scrub sideways 1:1 until the end before transitioning vertically.
         const hViewport = frame.querySelector('[data-horizontal-viewport]');
@@ -124,6 +129,8 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
           );
           cursor += internalScroll;
         }
+
+        ranges.push({ start: sectionStart, end: cursor });
 
         if (index < frames.length - 1) {
           const start = cursor;
@@ -192,11 +199,104 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
     window.addEventListener('resize', onResize);
     document.fonts?.ready.then(() => { if (!disposed) queueRebuild(); });
 
+    // Mobile-only per-section touch controller: prevents a long flick from blowing past
+    // multiple sections. Scrolling stays clamped inside the current section, and a
+    // deliberate swipe at the boundary steps cleanly to the adjacent section.
+    let touchState = null;
+    const stepMobileTo = (targetY, duration = 0.78) => {
+      mobileTween?.kill();
+      const proxy = { y: window.scrollY };
+      mobileLockUntil = performance.now() + duration * 1000 + 80;
+      mobileTween = gsap.to(proxy, {
+        y: targetY,
+        duration,
+        ease: 'power2.inOut',
+        onUpdate: () => window.scrollTo({ top: proxy.y, behavior: 'instant' }),
+        onComplete: () => { mobileTween = null; },
+      });
+    };
+
+    const onTouchStart = (event) => {
+      if (window.innerWidth >= 768 || event.touches.length !== 1) return;
+      if (document.body.classList.contains('is-locked') || event.target?.closest?.('[role="dialog"]')) return;
+      if (performance.now() < mobileLockUntil) return;
+      const idx = Math.max(0, Math.min(ranges.length - 1, currentIndex));
+      const range = ranges[idx];
+      if (!range) return;
+      const y = window.scrollY;
+      touchState = {
+        startX: event.touches[0].clientX,
+        startY: event.touches[0].clientY,
+        lastY: event.touches[0].clientY,
+        scrollStart: y,
+        idx,
+        range,
+        atStart: y <= range.start + 14,
+        atEnd: y >= range.end - 14,
+        lockedAxis: null,
+        triggered: false,
+      };
+    };
+
+    const onTouchMove = (event) => {
+      if (!touchState || window.innerWidth >= 768 || event.touches.length !== 1) return;
+      if (performance.now() < mobileLockUntil) {
+        if (event.cancelable) event.preventDefault();
+        return;
+      }
+      const t = event.touches[0];
+      const totalDx = touchState.startX - t.clientX;
+      const totalDy = touchState.startY - t.clientY;
+      if (!touchState.lockedAxis) {
+        if (Math.abs(totalDx) < 8 && Math.abs(totalDy) < 8) return;
+        touchState.lockedAxis = Math.abs(totalDy) >= Math.abs(totalDx) ? 'y' : 'x';
+      }
+      if (touchState.lockedAxis !== 'y') return;
+      if (event.cancelable) event.preventDefault();
+      if (touchState.triggered) return;
+
+      const deltaY = touchState.lastY - t.clientY;
+      touchState.lastY = t.clientY;
+
+      const { range, idx } = touchState;
+      // If the user started at a section boundary and swiped deliberately past it, step one section.
+      if (totalDy > 42 && touchState.atEnd && idx < ranges.length - 1) {
+        touchState.triggered = true;
+        stepMobileTo(ranges[idx + 1].start);
+        return;
+      }
+      if (totalDy < -42 && touchState.atStart && idx > 0) {
+        touchState.triggered = true;
+        stepMobileTo(ranges[idx - 1].end);
+        return;
+      }
+
+      // Otherwise scroll smoothly within the current section, clamped to its boundaries.
+      if (range.end > range.start) {
+        const nextY = Math.max(range.start, Math.min(range.end, window.scrollY + deltaY));
+        window.scrollTo({ top: nextY, behavior: 'instant' });
+      }
+    };
+
+    const onTouchEnd = () => {
+      touchState = null;
+    };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
     return () => {
       disposed = true;
       window.clearTimeout(rebuildTimer);
       observer.disconnect();
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
+      mobileTween?.kill();
       trigger?.kill(true);
       master?.kill();
       root.classList.remove(TRANSITION_CLASS);
