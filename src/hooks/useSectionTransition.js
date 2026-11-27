@@ -77,8 +77,8 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
 
       const vh = Math.max(1, viewport.clientHeight || window.innerHeight);
       const isMobile = window.innerWidth < 768;
-      // Shorter transition & carousel travel on mobile so one thumb swipe glides cleanly through each wipe.
-      const transitionDistance = Math.round(vh * (isMobile ? 0.55 : 1.35));
+      // Balanced mobile transition travel: shorter than desktop without feeling rushed.
+      const transitionDistance = Math.round(vh * (isMobile ? 0.9 : 1.35));
       const targets = [];
       cycles = [];
 
@@ -88,21 +88,20 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
       frames.forEach((frame, index) => {
         targets.push([sections[index].id, cursor]);
 
-        // Horizontal carousel sections scrub sideways until the end before transitioning vertically.
+        // Horizontal carousel sections scrub sideways 1:1 until the end before transitioning vertically.
         const hViewport = frame.querySelector('[data-horizontal-viewport]');
         const hTrack = frame.querySelector('[data-horizontal-track]');
         if (hViewport && hTrack) {
           gsap.set(hTrack, { x: 0 });
           hViewport.scrollLeft = 0;
           const horizontalScroll = Math.max(0, Math.ceil(hTrack.scrollWidth - hViewport.clientWidth));
-          const horizontalDuration = isMobile ? Math.round(horizontalScroll * 0.6) : horizontalScroll;
           if (horizontalScroll > 0) {
             master.fromTo(
               hTrack,
               { x: 0 },
               {
                 x: -horizontalScroll,
-                duration: horizontalDuration,
+                duration: horizontalScroll,
                 ease: 'none',
                 immediateRender: false,
                 onUpdate() {
@@ -111,7 +110,7 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
               },
               cursor,
             );
-            cursor += horizontalDuration;
+            cursor += horizontalScroll;
           }
         }
 
@@ -147,7 +146,7 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
         end: () => `+=${totalDistance}`,
         pin: true,
         pinSpacing: true,
-        scrub: isMobile ? 0.35 : 0.75,
+        scrub: isMobile ? 0.6 : 0.75,
         animation: master,
         invalidateOnRefresh: true,
       });
