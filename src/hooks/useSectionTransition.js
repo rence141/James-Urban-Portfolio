@@ -271,9 +271,10 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
         return;
       }
 
-      // Otherwise scroll smoothly within the current section, clamped to its boundaries.
+      // Otherwise scroll smoothly within the current section, speed-capped and clamped to its boundaries.
       if (range.end > range.start) {
-        const nextY = Math.max(range.start, Math.min(range.end, window.scrollY + deltaY));
+        const cappedDelta = Math.sign(deltaY) * Math.min(Math.abs(deltaY), 48);
+        const nextY = Math.max(range.start, Math.min(range.end, window.scrollY + cappedDelta));
         window.scrollTo({ top: nextY, behavior: 'instant' });
       }
     };
@@ -282,10 +283,61 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
       touchState = null;
     };
 
+    // Also limit sudden wheel/trackpad bursts at mobile viewports (< 768px).
+    let mobileWheelAccum = 0;
+    let lastMobileWheel = 0;
+    const onMobileWheel = (event) => {
+      if (window.innerWidth >= 768 || event.ctrlKey || event.shiftKey) return;
+      if (document.body.classList.contains('is-locked') || event.target?.closest?.('[role="dialog"]')) return;
+      if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+
+      const now = performance.now();
+      if (now < mobileLockUntil) return;
+
+      const idx = Math.max(0, Math.min(ranges.length - 1, currentIndex));
+      const range = ranges[idx];
+      if (!range) return;
+
+      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+      const rawDelta = event.deltaY * units;
+      // Cap sudden wheel spikes to a controlled speed.
+      const cappedDelta = Math.sign(rawDelta) * Math.min(Math.abs(rawDelta), 56);
+      const y = window.scrollY;
+
+      if (now - lastMobileWheel > 260) mobileWheelAccum = 0;
+      lastMobileWheel = now;
+
+      if (cappedDelta > 0 && y >= range.end - 10 && idx < ranges.length - 1) {
+        mobileWheelAccum += cappedDelta;
+        if (mobileWheelAccum >= 48) {
+          mobileWheelAccum = 0;
+          stepMobileTo(ranges[idx + 1].start);
+        }
+        return;
+      }
+
+      if (cappedDelta < 0 && y <= range.start + 10 && idx > 0) {
+        mobileWheelAccum += cappedDelta;
+        if (mobileWheelAccum <= -48) {
+          mobileWheelAccum = 0;
+          stepMobileTo(ranges[idx - 1].end);
+        }
+        return;
+      }
+
+      mobileWheelAccum = 0;
+      if (range.end > range.start) {
+        const nextY = Math.max(range.start, Math.min(range.end, y + cappedDelta));
+        window.scrollTo({ top: nextY, behavior: 'instant' });
+      }
+    };
+
     window.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: false });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    window.addEventListener('wheel', onMobileWheel, { passive: false });
 
     return () => {
       disposed = true;
@@ -296,6 +348,7 @@ export default function useSectionTransition(sectionIds, enabled, panelsRef, vie
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('touchcancel', onTouchEnd);
+      window.removeEventListener('wheel', onMobileWheel);
       mobileTween?.kill();
       trigger?.kill(true);
       master?.kill();
