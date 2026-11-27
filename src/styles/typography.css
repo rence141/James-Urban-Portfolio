@@ -1,0 +1,183 @@
+/* ==========================================================================
+   TYPOGRAPHY
+   Space Grotesk — display / navigation
+   Inter         — body / descriptions
+   Space Mono    — numbering / decorative labels
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/space-grotesk-var.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-var.woff2') format('woff2');
+  font-weight: 300 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  src: url('/fonts/space-mono-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  src: url('/fonts/space-mono-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* --------------------------------------------------------------------------
+   Core hierarchy
+   -------------------------------------------------------------------------- */
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85em;
+  font-family: var(--font-mono);
+  font-size: clamp(0.5625rem, 0.55vw, 0.6875rem);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 1.75rem;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.eyebrow--plain::before {
+  display: none;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.display-xl,
+.display-lg,
+.display-md {
+  font-family: var(--font-display);
+  font-weight: 500;
+  color: var(--white);
+  letter-spacing: -0.055em;
+  line-height: 0.84;
+  text-wrap: balance;
+}
+
+.display-xl {
+  font-size: clamp(3.25rem, 9.8vw, 12rem);
+}
+
+.display-lg {
+  font-size: clamp(2.75rem, 7vw, 8.25rem);
+}
+
+.display-md {
+  font-size: clamp(2rem, 4.2vw, 4.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+}
+
+.display .line,
+.display-xl .line,
+.display-lg .line,
+.display-md .line {
+  display: block;
+  overflow: hidden;
+}
+
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+  margin-bottom: -0.06em;
+}
+
+.line-inner {
+  display: block;
+}
+
+.body-lg {
+  font-size: clamp(1rem, 1.2vw, 1.25rem);
+  line-height: 1.6;
+  color: var(--grey);
+  max-width: 48ch;
+  text-wrap: pretty;
+}
+
+.body-md {
+  font-size: clamp(0.875rem, 0.95vw, 1rem);
+  line-height: 1.7;
+  color: var(--grey);
+  max-width: 46ch;
+  text-wrap: pretty;
+}
+
+.body-sm {
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--grey);
+}
+
+.serif-italic {
+  font-family: var(--font-display);
+  font-style: italic;
+}
+
+.bg-word {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.07em;
+  line-height: 0.72;
+  color: var(--bg-type);
+  user-select: none;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.section-index {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.2em;
+  color: var(--grey);
+}
+
+.arrow-inline {
+  display: inline-block;
+  transition: transform 0.5s var(--ease-out);
+}
+
+a:hover .arrow-inline,
+button:hover .arrow-inline {
+  transform: translate(3px, -3px);
+}
+
+@media (max-width: 560px) {
+  .display-xl {
+    font-size: clamp(2.75rem, 13.5vw, 4.5rem);
+  }
+
+  .display-lg {
+    font-size: clamp(2.25rem, 12vw, 4rem);
+  }
+}
