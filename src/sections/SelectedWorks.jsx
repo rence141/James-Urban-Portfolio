@@ -145,7 +145,7 @@ export default function SelectedWorks() {
               Fades, texture and classic shapes. Every photograph is a finished cut — no filters,
               no shortcuts.
             </p>
-            <span className="mono">Five selected entries / 2026</span>
+            <span className="mono">Ten selected entries / 2026</span>
           </div>
         </div>
 
